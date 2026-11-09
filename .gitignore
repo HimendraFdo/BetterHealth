@@ -16,6 +16,9 @@ build/
 *.log
 npm-debug.log*
 
+# Claude Code local files: installed skills and preview launch config
+.claude/
+
 # OS and editor clutter
 .DS_Store
 Thumbs.db

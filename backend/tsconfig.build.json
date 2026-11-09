@@ -1,0 +1,5 @@
+{
+  // Same settings as tsconfig.json, minus the tests: this is what ends up in dist/.
+  "extends": "./tsconfig.json",
+  "exclude": ["src/**/*.test.ts", "src/testing.ts"]
+}
