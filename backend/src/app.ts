@@ -1,6 +1,5 @@
 import { randomBytes } from "node:crypto";
 import Fastify, { type FastifyReply } from "fastify";
-import type { GoogleConfig } from "./config.js";
 import { addDays, daysBetween, isValidDate, localDate } from "./dates.js";
 import { GoogleAuthError, buildAuthUrl, exchangeCode } from "./google/oauth.js";
 import { HealthApiError, getIdentity } from "./google/health.js";
@@ -8,6 +7,8 @@ import { METRIC_NAMES, METRIC_UNITS } from "./metrics.js";
 import { MemoryMetricsStore, type MetricsStore } from "./metricsStore.js";
 import { NotConnectedError, createSyncer } from "./sync.js";
 import { MemoryTokenStore, type TokenStore } from "./tokenStore.js";
+import { registerAuth } from "./auth.js";
+import type { AuthConfig, GoogleConfig } from "./config.js";
 
 export interface AppOptions {
   logger?: boolean;
@@ -27,6 +28,8 @@ export interface AppOptions {
   // Where to send the browser after connecting Google, e.g. the dashboard
   // at http://127.0.0.1:5173. Omitted: the callback answers with JSON.
   appUrl?: string;
+  // Undefined when AUTH_PASSWORD_HASH/SESSION_SECRET aren't set: nobody can log in.
+  auth?: AuthConfig;
 }
 
 // Why the last sync failed, in a form the dashboard can act on:
@@ -56,8 +59,10 @@ export function buildApp({
   syncBackfillDays,
   today = () => localDate(new Date()),
   appUrl,
+  auth,
 }: AppOptions = {}) {
   const app = Fastify({ logger });
+  const isLoggedIn = registerAuth(app, auth);
 
   // OAuth "state" values we've handed out and not yet seen come back,
   // mapped to when they expire. Kept in memory: fine for one user and one
