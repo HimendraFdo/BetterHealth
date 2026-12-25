@@ -23,6 +23,6 @@ export async function verifyPassword(password: string, stored: string): Promise<
     const [scheme, saltHex, keyHex] = stored.split(":");
     if (scheme !== "scrypt" || !saltHex || !keyHex) return false;
     const expected = Buffer.from(keyHex, "hex");
-    const actual = await scryptAsync(password, Buffer.from(saltHex, "hex"), KEY_LENGTH);
+    const actual = await scryptAsync(password, Buffer.from(saltHex, "hex"), expected.length);
     return timingSafeEqual(actual, expected);
 }

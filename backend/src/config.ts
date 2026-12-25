@@ -19,3 +19,24 @@ export function loadGoogleConfig(
   if (!clientId || !clientSecret || !redirectUri) return undefined;
   return { clientId, clientSecret, redirectUri };
 }
+
+export interface AuthConfig {
+  // "scrypt:<salt>:<hash>", made with `npm run hash-password -w backend`.
+  passwordHash: string;
+  // Signs the session cookie. Changing it logs every browser out.
+  sessionSecret: string;
+}
+
+// Undefined when either setting is missing. The app then treats every
+// protected route as locked, so a missing setting can't leave it open.
+export function loadAuthConfig(
+  env: NodeJS.ProcessEnv = process.env,
+): AuthConfig | undefined {
+  const passwordHash = env.AUTH_PASSWORD_HASH;
+  const sessionSecret = env.SESSION_SECRET;
+  if (!passwordHash || !sessionSecret) return undefined;
+  if (sessionSecret.length < 32) {
+    throw new Error("SESSION_SECRET must be at least 32 characters");
+  }
+  return { passwordHash, sessionSecret };
+}

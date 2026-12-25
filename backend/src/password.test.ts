@@ -6,6 +6,7 @@ test("a hashed password verifies and a wrong one doesn't", async () => {
   const stored = await hashPassword("correct horse");
   assert.equal(await verifyPassword("correct horse", stored), true);
   assert.equal(await verifyPassword("wrong", stored), false);
+  assert.equal(await verifyPassword("pw", "scrypt:aa:bb"), false);
 });
 
 test("the same password hashes differently each time", async () => {
