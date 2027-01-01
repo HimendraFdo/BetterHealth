@@ -8,8 +8,8 @@ export COMPOSE_FILE=docker-compose.prod.yml
 export COMPOSE_ENV_FILES=.env.production
 
 # Public key: it can only encrypt. The private key is never on the server.
-AGE_KEY=age1...
-BUCKET=b2:YOUR-BUCKET-NAME
+AGE_KEY=age1lfxrtz4efe8ezzcah9c887ae2xmsp9q9cd6l4d5u9mg8fnpfaekq3ftac2
+BUCKET=b2:betterh3alth-backups-10112004
 NAME=betterhealth-$(date -u +%Y-%m-%d).dump.age
 
 # A temporary folder, deleted when the script ends, even after an error.
