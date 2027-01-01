@@ -5,6 +5,7 @@ import { verifyPassword } from "./password.js";
 
 const SESSION_COOKIE = "session";
 const SESSION_DAYS = 30;
+const PUBLIC_ROUTES = new Set(["/health", "/auth/login", "/auth/logout", "/auth/session"]);
 
 // Adds login, logout and "am I logged in?" routes. Returns isLoggedIn so
 // buildApp can lock the other routes with it (step 4).
@@ -20,6 +21,14 @@ export function registerAuth(app: FastifyInstance, auth: AuthConfig | undefined)
     const { valid, value } = request.unsignCookie(raw);
     return valid && value !== null && Number(value) > Date.now();
   }
+
+  // Runs before every route's handler. Sending a reply here ends the
+  // request, so the handler never runs.
+  app.addHook("onRequest", async (request, reply) => {
+    const route = request.routeOptions.url;
+    if (route && PUBLIC_ROUTES.has(route)) return;
+    if (!isLoggedIn(request)) return reply.code(401).send({ error: "Not logged in" });
+  });
 
   app.post<{ Body: { password: string } }>(
     "/auth/login",

@@ -13,38 +13,40 @@ import {
   google,
   json,
   validTokens,
+  auth,
+  cookies
 } from "./testing.js";
 
 const today = () => "2026-11-09";
 
 // Runs /auth/google and returns the state it put in Google's URL.
 async function startLogin(app: ReturnType<typeof buildApp>) {
-  const res = await app.inject({ method: "GET", url: "/auth/google" });
+  const res = await app.inject({ cookies, method: "GET", url: "/auth/google" });
   assert.equal(res.statusCode, 302);
   return new URL(res.headers.location as string).searchParams.get("state")!;
 }
 
 test("GET /health returns ok", async () => {
-  const app = buildApp({ logger: false });
+  const app = buildApp({ logger: false, auth });
 
   // inject() simulates an HTTP request in memory; no port is opened.
-  const response = await app.inject({ method: "GET", url: "/health" });
+  const response = await app.inject({ cookies, method: "GET", url: "/health" });
 
   assert.equal(response.statusCode, 200);
   assert.deepEqual(response.json(), { status: "ok" });
 });
 
 test("Google routes return 503 when OAuth isn't configured", async () => {
-  const app = buildApp({ logger: false });
+  const app = buildApp({ logger: false, auth });
   for (const [method, url] of [["GET", "/auth/google"], ["POST", "/api/sync"]] as const) {
-    const res = await app.inject({ method, url });
+    const res = await app.inject({ cookies, method, url });
     assert.equal(res.statusCode, 503, url);
   }
 });
 
 test("GET /auth/google redirects to Google's consent screen", async () => {
-  const app = buildApp({ logger: false, google });
-  const res = await app.inject({ method: "GET", url: "/auth/google" });
+  const app = buildApp({ logger: false, auth, google });
+  const res = await app.inject({ cookies, method: "GET", url: "/auth/google" });
 
   assert.equal(res.statusCode, 302);
   const url = new URL(res.headers.location as string);
@@ -57,8 +59,8 @@ test("GET /auth/google redirects to Google's consent screen", async () => {
 });
 
 test("callback rejects an unknown state", async () => {
-  const app = buildApp({ logger: false, google });
-  const res = await app.inject({ method: "GET", url: "/auth/google/callback?code=abc&state=forged" });
+  const app = buildApp({ logger: false, auth, google });
+  const res = await app.inject({ cookies, method: "GET", url: "/auth/google/callback?code=abc&state=forged" });
   assert.equal(res.statusCode, 400);
 });
 
@@ -72,10 +74,10 @@ test("callback exchanges the code, checks identity, saves tokens, and starts a s
     [STEPS_URL]: fakeRollup(() => ({ steps: { countSum: "100" } })),
     [CALORIES_URL]: fakeRollup(() => ({ totalCalories: { kcalSum: 2000 } })),
   });
-  const app = buildApp({ logger: false, google, tokenStore: store, metricsStore, fetch: fn, today, syncBackfillDays: 3 });
+  const app = buildApp({ logger: false, auth, google, tokenStore: store, metricsStore, fetch: fn, today, syncBackfillDays: 3 });
 
   const state = await startLogin(app);
-  const res = await app.inject({ method: "GET", url: `/auth/google/callback?code=the-code&state=${state}` });
+  const res = await app.inject({ cookies, method: "GET", url: `/auth/google/callback?code=the-code&state=${state}` });
 
   assert.equal(res.statusCode, 200);
   const body = new URLSearchParams(calls[0]!.init!.body as URLSearchParams);
@@ -85,11 +87,11 @@ test("callback exchanges the code, checks identity, saves tokens, and starts a s
 
   // The sync runs in the background; POST /api/sync joins it if it's still
   // going, so once this returns the data is stored.
-  await app.inject({ method: "POST", url: "/api/sync" });
+  await app.inject({ cookies, method: "POST", url: "/api/sync" });
   assert.equal((await metricsStore.range("steps", "2026-11-09", "2026-11-09")).length, 1);
 
   // A state works only once.
-  const again = await app.inject({ method: "GET", url: `/auth/google/callback?code=x&state=${state}` });
+  const again = await app.inject({ cookies, method: "GET", url: `/auth/google/callback?code=x&state=${state}` });
   assert.equal(again.statusCode, 400);
 });
 
@@ -104,10 +106,10 @@ test("callback reports an account not linked to Google Health", async () => {
         400,
       ),
   });
-  const app = buildApp({ logger: false, google, tokenStore: store, fetch: fn });
+  const app = buildApp({ logger: false, auth, google, tokenStore: store, fetch: fn });
 
   const state = await startLogin(app);
-  const res = await app.inject({ method: "GET", url: `/auth/google/callback?code=c&state=${state}` });
+  const res = await app.inject({ cookies, method: "GET", url: `/auth/google/callback?code=c&state=${state}` });
 
   assert.equal(res.statusCode, 409);
   assert.equal(await store.load(), undefined); // not marked as connected
@@ -122,9 +124,9 @@ test("GET /api/steps and /api/calories read stored days, oldest first", async ()
     { date: "2026-10-31", value: 5000 }, // outside the range asked for
   ]);
   await metricsStore.upsert("calories", [{ date: "2026-11-02", value: 2450.5 }]);
-  const app = buildApp({ logger: false, metricsStore, today });
+  const app = buildApp({ logger: false, auth, metricsStore, today });
 
-  const steps = await app.inject({ method: "GET", url: "/api/steps?start=2026-11-01&end=2026-11-03" });
+  const steps = await app.inject({ cookies, method: "GET", url: "/api/steps?start=2026-11-01&end=2026-11-03" });
   assert.equal(steps.statusCode, 200);
   assert.deepEqual(steps.json(), {
     metric: "steps",
@@ -138,29 +140,29 @@ test("GET /api/steps and /api/calories read stored days, oldest first", async ()
     ],
   });
 
-  const calories = await app.inject({ method: "GET", url: "/api/calories?start=2026-11-01&end=2026-11-03" });
+  const calories = await app.inject({ cookies, method: "GET", url: "/api/calories?start=2026-11-01&end=2026-11-03" });
   assert.equal(calories.json().unit, "kcal");
   assert.deepEqual(calories.json().days, [{ date: "2026-11-02", value: 2450.5 }]);
 });
 
 test("GET /api/steps defaults to the last 7 days ending today", async () => {
-  const app = buildApp({ logger: false, today });
-  const res = await app.inject({ method: "GET", url: "/api/steps" });
+  const app = buildApp({ logger: false, auth, today });
+  const res = await app.inject({ cookies, method: "GET", url: "/api/steps" });
   assert.equal(res.json().start, "2026-11-03");
   assert.equal(res.json().end, "2026-11-09");
 });
 
 test("GET /api/steps validates dates", async () => {
-  const app = buildApp({ logger: false });
+  const app = buildApp({ logger: false, auth });
   for (const query of ["start=2026-02-30&end=2026-03-01", "start=nope&end=2026-03-01", "start=2026-03-02&end=2026-03-01", "start=2024-01-01&end=2026-12-31"]) {
-    const res = await app.inject({ method: "GET", url: `/api/steps?${query}` });
+    const res = await app.inject({ cookies, method: "GET", url: `/api/steps?${query}` });
     assert.equal(res.statusCode, 400, query);
   }
 });
 
 test("POST /api/sync needs a connection first", async () => {
-  const app = buildApp({ logger: false, google });
-  const res = await app.inject({ method: "POST", url: "/api/sync" });
+  const app = buildApp({ logger: false, auth, google });
+  const res = await app.inject({ cookies, method: "POST", url: "/api/sync" });
   assert.equal(res.statusCode, 401);
 });
 
@@ -172,9 +174,9 @@ test("POST /api/sync stores steps and calories and reports what it did", async (
     [STEPS_URL]: fakeRollup((date) => (date === "2026-11-08" ? { steps: { countSum: "8012" } } : {})),
     [CALORIES_URL]: fakeRollup(() => ({ totalCalories: { kcalSum: 2000.25 } })),
   });
-  const app = buildApp({ logger: false, google, tokenStore, metricsStore, fetch: fn, today, syncBackfillDays: 3 });
+  const app = buildApp({ logger: false, auth, google, tokenStore, metricsStore, fetch: fn, today, syncBackfillDays: 3 });
 
-  const res = await app.inject({ method: "POST", url: "/api/sync" });
+  const res = await app.inject({ cookies, method: "POST", url: "/api/sync" });
 
   assert.equal(res.statusCode, 200);
   assert.deepEqual(
@@ -198,9 +200,9 @@ test("POST /api/sync refreshes an expired access token first", async () => {
     [STEPS_URL]: () => json({ rollupDataPoints: [] }),
     [CALORIES_URL]: () => json({ rollupDataPoints: [] }),
   });
-  const app = buildApp({ logger: false, google, tokenStore, fetch: fn, today, syncBackfillDays: 1 });
+  const app = buildApp({ logger: false, auth, google, tokenStore, fetch: fn, today, syncBackfillDays: 1 });
 
-  const res = await app.inject({ method: "POST", url: "/api/sync" });
+  const res = await app.inject({ cookies, method: "POST", url: "/api/sync" });
 
   assert.equal(res.statusCode, 200);
   assert.equal(calls[0]!.url, TOKEN_URL);
@@ -214,17 +216,17 @@ test("POST /api/sync asks to reconnect when the refresh token is dead", async ()
   const tokenStore = new MemoryTokenStore();
   await tokenStore.save({ refreshToken: "dead", accessToken: "old", accessTokenExpiresAt: 0, scope: "s" });
   const { fn } = fakeFetch({ [TOKEN_URL]: () => json({ error: "invalid_grant" }, 400) });
-  const app = buildApp({ logger: false, google, tokenStore, fetch: fn, today });
+  const app = buildApp({ logger: false, auth, google, tokenStore, fetch: fn, today });
 
-  const res = await app.inject({ method: "POST", url: "/api/sync" });
+  const res = await app.inject({ cookies, method: "POST", url: "/api/sync" });
 
   assert.equal(res.statusCode, 401);
   assert.match(res.json().error, /visit \/auth\/google/);
 });
 
 test("GET /api/status before connecting Google", async () => {
-  const app = buildApp({ logger: false, google, today });
-  const res = await app.inject({ method: "GET", url: "/api/status" });
+  const app = buildApp({ logger: false, auth, google, today });
+  const res = await app.inject({ cookies, method: "GET", url: "/api/status" });
 
   assert.equal(res.statusCode, 200);
   assert.deepEqual(res.json(), {
@@ -247,10 +249,10 @@ test("GET /api/status reports a successful sync", async () => {
     [STEPS_URL]: fakeRollup(() => ({ steps: { countSum: "100" } })),
     [CALORIES_URL]: fakeRollup(() => ({ totalCalories: { kcalSum: 2000 } })),
   });
-  const app = buildApp({ logger: false, google, tokenStore, fetch: fn, today, syncBackfillDays: 2 });
-  await app.inject({ method: "POST", url: "/api/sync" });
+  const app = buildApp({ logger: false, auth, google, tokenStore, fetch: fn, today, syncBackfillDays: 2 });
+  await app.inject({ cookies, method: "POST", url: "/api/sync" });
 
-  const body = (await app.inject({ method: "GET", url: "/api/status" })).json();
+  const body = (await app.inject({ cookies, method: "GET", url: "/api/status" })).json();
 
   assert.equal(body.connected, true);
   assert.equal(body.lastSync.ok, true);
@@ -265,10 +267,10 @@ test("GET /api/status reports an expired Google sign-in", async () => {
   const tokenStore = new MemoryTokenStore();
   await tokenStore.save({ refreshToken: "dead", accessToken: "old", accessTokenExpiresAt: 0, scope: "s" });
   const { fn } = fakeFetch({ [TOKEN_URL]: () => json({ error: "invalid_grant" }, 400) });
-  const app = buildApp({ logger: false, google, tokenStore, fetch: fn, today });
-  await app.inject({ method: "POST", url: "/api/sync" });
+  const app = buildApp({ logger: false, auth, google, tokenStore, fetch: fn, today });
+  await app.inject({ cookies, method: "POST", url: "/api/sync" });
 
-  const body = (await app.inject({ method: "GET", url: "/api/status" })).json();
+  const body = (await app.inject({ cookies, method: "GET", url: "/api/status" })).json();
 
   assert.equal(body.connected, true); // tokens are stored, but they no longer work
   assert.equal(body.lastSync.ok, false);
@@ -282,10 +284,10 @@ test("callback redirects to the dashboard when appUrl is set", async () => {
     [STEPS_URL]: () => json({ rollupDataPoints: [] }),
     [CALORIES_URL]: () => json({ rollupDataPoints: [] }),
   });
-  const app = buildApp({ logger: false, google, fetch: fn, today, syncBackfillDays: 1, appUrl: "http://127.0.0.1:5173" });
+  const app = buildApp({ logger: false, auth, google, fetch: fn, today, syncBackfillDays: 1, appUrl: "http://127.0.0.1:5173" });
 
   const state = await startLogin(app);
-  const res = await app.inject({ method: "GET", url: `/auth/google/callback?code=c&state=${state}` });
+  const res = await app.inject({ cookies, method: "GET", url: `/auth/google/callback?code=c&state=${state}` });
 
   assert.equal(res.statusCode, 302);
   assert.equal(res.headers.location, "http://127.0.0.1:5173");

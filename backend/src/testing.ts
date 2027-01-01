@@ -1,6 +1,7 @@
 // Helpers shared by the *.test.ts files. Excluded from the build in
 // tsconfig.json, like the tests themselves.
 import { addDays } from "./dates.js";
+import { sign } from "@fastify/cookie";
 
 export const TOKEN_URL = "https://oauth2.googleapis.com/token";
 export const IDENTITY_URL = "https://health.googleapis.com/v4/users/me/identity";
@@ -68,3 +69,15 @@ export function requestedRange(init?: RequestInit): [string, string] {
   const { range } = JSON.parse(init!.body as string);
   return [fromCivil(range.start.date), addDays(fromCivil(range.end.date), -1)];
 }
+
+export const auth = {
+  passwordHash: "scrypt:aa:bb",
+  sessionSecret: "x".repeat(32),
+};
+
+// The cookie a logged-in browser would send, without hashing a password.
+export const sessionCookie = (expiresAt = Date.now() + 3_600_000) => ({
+  session: sign(String(expiresAt), auth.sessionSecret),
+});
+
+export const cookies = sessionCookie();
