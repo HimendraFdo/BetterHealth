@@ -8,7 +8,7 @@ build/
 # Secrets: environment files hold API keys and OAuth client secrets
 .env
 .env.*
-!.env.example
+!.env.*.example
 # Local data files, e.g. the old Phase 1 token file (tokens now live in PostgreSQL)
 .data/
 

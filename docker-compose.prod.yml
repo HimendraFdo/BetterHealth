@@ -1,0 +1,75 @@
+# The whole app, as it runs on the VPS:
+#   docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+# docker-compose.yml is only the database, for development.
+name: betterhealth-prod
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: betterhealth
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_DB: betterhealth
+    # No "ports": only the other containers can reach the database.
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U betterhealth -d betterhealth"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Updates the database tables, then exits.
+  migrate:
+    image: betterhealth-backend
+    command: ["node", "dist/migrate.js"]
+    environment:
+      DATABASE_URL: postgres://betterhealth:${POSTGRES_PASSWORD}@db:5432/betterhealth
+    depends_on:
+      db:
+        condition: service_healthy
+
+  backend:
+    image: betterhealth-backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    init: true
+    environment:
+      DATABASE_URL: postgres://betterhealth:${POSTGRES_PASSWORD}@db:5432/betterhealth
+      AUTH_PASSWORD_HASH: ${AUTH_PASSWORD_HASH:?Set AUTH_PASSWORD_HASH}
+      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET}
+      APP_URL: ${APP_URL:?Set APP_URL}
+      GOOGLE_REDIRECT_URI: ${APP_URL}/auth/google/callback
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      SYNC_INTERVAL_MINUTES: ${SYNC_INTERVAL_MINUTES:-60}
+      SYNC_BACKFILL_DAYS: ${SYNC_BACKFILL_DAYS:-365}
+      TZ: ${TZ:?Set TZ}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  web:
+    image: betterhealth-web
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?Set SITE_ADDRESS}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      # HTTPS certificates. Without this, Caddy asks for new ones every time
+      # the container is replaced, and the issuer limits how often you can.
+      - caddy_data:/data
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:
+  caddy_data:
