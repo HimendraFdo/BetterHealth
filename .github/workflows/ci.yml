@@ -22,3 +22,44 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+    deploy:
+      needs: check
+      if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      runs-on: ubuntu-latest
+      permissions:
+        contents: read
+        packages: write
+      # One deploy at a time.
+      concurrency: deploy
+      env:
+        BACKEND: ghcr.io/himendrafdo/betterhealth-backend
+        WEB: ghcr.io/himendrafdo/betterhealth-web
+      steps:
+        - uses: actions/checkout@v7
+
+        - name: Build the images
+          run: |
+            docker build -f backend/Dockerfile -t $BACKEND .
+            docker build -f frontend/Dockerfile -t $WEB .
+
+        - name: Upload them to GHCR
+          env:
+            TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          run: |
+            echo "$TOKEN" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+            docker push $BACKEND
+            docker push $WEB
+
+        - name: Deploy to the server
+          env:
+            SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+            HOST_KEY: 170.64.192.23 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPieSU5/m/HAQeb0zHB7DXZmEscDyWBO/tLv0sZvGrSk
+          run: |
+            mkdir -p ~/.ssh
+            echo "$HOST_KEY" > ~/.ssh/known_hosts
+            (umask 077; echo "$SSH_KEY" > ~/.ssh/deploy)
+            ssh -i ~/.ssh/deploy deploy@170.64.192.23
+
+        - name: Check the live site
+          run: curl --fail --retry 10 --retry-delay 3 --retry-all-errors https://betterh3alth.duckdns.org/health
