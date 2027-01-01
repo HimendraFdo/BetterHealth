@@ -22,7 +22,7 @@ services:
 
   # Updates the database tables, then exits.
   migrate:
-    image: betterhealth-backend
+    image: ghcr.io/himendrafdo/betterhealth-backend
     command: ["node", "dist/migrate.js"]
     environment:
       DATABASE_URL: postgres://betterhealth:${POSTGRES_PASSWORD}@db:5432/betterhealth
@@ -31,7 +31,7 @@ services:
         condition: service_healthy
 
   backend:
-    image: betterhealth-backend
+    image: ghcr.io/himendrafdo/betterhealth-backend
     build:
       context: .
       dockerfile: backend/Dockerfile
@@ -53,7 +53,7 @@ services:
         condition: service_completed_successfully
 
   web:
-    image: betterhealth-web
+    image: ghcr.io/himendrafdo/betterhealth-web
     build:
       context: .
       dockerfile: frontend/Dockerfile
