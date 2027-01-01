@@ -163,7 +163,7 @@ test("GET /api/steps validates dates", async () => {
 test("POST /api/sync needs a connection first", async () => {
   const app = buildApp({ logger: false, auth, google });
   const res = await app.inject({ cookies, method: "POST", url: "/api/sync" });
-  assert.equal(res.statusCode, 401);
+  assert.equal(res.statusCode, 409);
 });
 
 test("POST /api/sync stores steps and calories and reports what it did", async () => {
@@ -220,7 +220,7 @@ test("POST /api/sync asks to reconnect when the refresh token is dead", async ()
 
   const res = await app.inject({ cookies, method: "POST", url: "/api/sync" });
 
-  assert.equal(res.statusCode, 401);
+  assert.equal(res.statusCode, 409);
   assert.match(res.json().error, /visit \/auth\/google/);
 });
 

@@ -261,12 +261,12 @@ export function buildApp({
   // Turn errors from Google into responses that say what to do next.
   function sendSyncError(reply: FastifyReply, err: unknown) {
     if (err instanceof NotConnectedError) {
-      return reply.code(401).send({ error: err.message });
+      return reply.code(409).send({ error: err.message });
     }
     if (err instanceof GoogleAuthError) {
       app.log.warn(err.message);
       // Usually an expired or revoked refresh token: reconnect.
-      return reply.code(401).send({ error: "Google sign-in failed or expired; visit /auth/google" });
+      return reply.code(409).send({ error: "Google sign-in failed or expired; visit /auth/google" });
     }
     if (err instanceof HealthApiError) {
       app.log.warn({ status: err.status, reason: err.reason }, err.message);
