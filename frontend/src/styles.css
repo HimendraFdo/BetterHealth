@@ -553,6 +553,42 @@ a {
   font-variant-numeric: tabular-nums;
 }
 
+/* ---------- Login ---------- */
+
+.login {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: var(--space-4);
+  border-top: 2px solid var(--accent);
+}
+.login__form {
+  display: grid;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 320px;
+}
+.login__title {
+  margin-bottom: var(--space-3);
+  font-size: 32px;
+  font-weight: 750;
+  font-stretch: 118%;
+  line-height: 1;
+}
+.login__input {
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: 16px var(--font-mono);
+}
+.login__error {
+  color: var(--danger);
+  font-size: 15px;
+}
+
 /* ---------- Motion ---------- */
 
 @keyframes spin {

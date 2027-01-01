@@ -35,7 +35,7 @@ export interface SyncResponse {
 }
 
 // An error with the HTTP status, so callers can tell "server down" from
-// "Google needs reconnecting" (401).
+// "not logged in" (401) and "Google needs reconnecting" (409)
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -44,6 +44,9 @@ export class ApiError extends Error {
     super(message);
   }
 }
+
+// Name of the browser event sent when the backend says "not logged in".
+export const LOGGED_OUT = "betterhealth:logged-out";
 
 // fetch() only rejects on network failure; a 500 still "succeeds". This
 // turns non-2xx answers into errors carrying the backend's { error } text.
@@ -59,6 +62,8 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   // In development, Vite's proxy answers 502 with no JSON when Fastify is down.
   if (res.status === 502 && body === undefined) throw new ApiError(unreachable, 502);
   if (!res.ok) {
+    // The session is missing or has expired: tell Gate to show the login page.
+    if (res.status === 401) window.dispatchEvent(new Event(LOGGED_OUT));
     const message =
       body && typeof body === "object" && "error" in body && typeof body.error === "string"
         ? body.error
@@ -68,6 +73,15 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
+export const getSession = () => request<{ loggedIn: boolean }>("/auth/session");
+
+export const postLogin = (password: string) =>
+  request<{ loggedIn: boolean }>("/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ password }),
+  });
+  
 export const getStatus = () => request<StatusResponse>("/api/status");
 
 export const getMetric = (metric: Metric, start: string, end: string) =>
