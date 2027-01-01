@@ -62,7 +62,7 @@ export function buildApp({
   auth,
 }: AppOptions = {}) {
   const app = Fastify({ logger });
-  const isLoggedIn = registerAuth(app, auth);
+  registerAuth(app, auth);
 
   // OAuth "state" values we've handed out and not yet seen come back,
   // mapped to when they expire. Kept in memory: fine for one user and one

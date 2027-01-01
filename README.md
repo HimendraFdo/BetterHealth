@@ -37,6 +37,8 @@ Requires Node.js 24 or newer and Docker Desktop.
 
 1. Copy `.env.example` to `.env` (read by Docker Compose) and set a `POSTGRES_PASSWORD`.
 2. Copy `backend/.env.example` to `backend/.env` and put the same password in `DATABASE_URL`.
+3. Run `npm install`, then `npm run hash-password -w backend`, and put the result in `backend/.env` as `AUTH_PASSWORD_HASH`.
+4. Set `SESSION_SECRET` in `backend/.env` to a random value. `backend/.env.example` has a command that makes one.
 
 ```bash
 docker compose up -d  # start PostgreSQL in the background (data persists in a volume)
@@ -71,6 +73,20 @@ The server syncs steps and calories from Google into PostgreSQL when it starts a
 The dashboard (`frontend/`, React + Vite) proxies `/api` and `/auth` to the backend in development, so the browser only talks to one origin.
 
 A day with `"value": null` means Google had no data for it; a missing day means it hasn't been synced or Google has no record of it.
+
+## Deployment
+
+Merging to `main` deploys automatically:
+
+1. GitHub Actions runs the typecheck, tests and build (`.github/workflows/ci.yml`).
+2. It builds the two Docker images and uploads them to GHCR.
+3. It connects to the server, which runs `deploy.sh`: download the images, run migrations, restart.
+
+On the server, `docker-compose.prod.yml` runs PostgreSQL, the backend, and Caddy, which serves the dashboard over HTTPS. Settings live in `.env.production` on the server only; `.env.production.example` lists them.
+
+Every route needs a login except `/health` and the login routes.
+
+`backup.sh` runs every night from cron. It encrypts a copy of the database with [age](https://age-encryption.org) and uploads it to Backblaze B2, which keeps 30 days. The private key needed to restore is not on the server.
 
 ## Roadmap
 

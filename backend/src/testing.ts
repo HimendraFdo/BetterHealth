@@ -1,5 +1,5 @@
 // Helpers shared by the *.test.ts files. Excluded from the build in
-// tsconfig.json, like the tests themselves.
+// tsconfig.build.json, like the tests themselves.
 import { addDays } from "./dates.js";
 import { sign } from "@fastify/cookie";
 

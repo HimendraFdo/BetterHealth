@@ -5,9 +5,12 @@ import { verifyPassword } from "./password.js";
 
 const SESSION_COOKIE = "session";
 const SESSION_DAYS = 30;
+
+// The only routes that work without logging in. Everything else is locked,
+// including any route added later.
 const PUBLIC_ROUTES = new Set(["/health", "/auth/login", "/auth/logout", "/auth/session"]);
 
-// Adds login, logout and "am I logged in?" routes. Returns isLoggedIn so
+// Adds the login routes and locks every route not in PUBLIC_ROUTES.
 // buildApp can lock the other routes with it (step 4).
 export function registerAuth(app: FastifyInstance, auth: AuthConfig | undefined) {
   // Reads the Cookie header into request.cookies, and adds reply.setCookie.
@@ -69,6 +72,4 @@ export function registerAuth(app: FastifyInstance, auth: AuthConfig | undefined)
 
   // The dashboard asks this on load to decide: show the charts or the login page.
   app.get("/auth/session", async (request) => ({ loggedIn: isLoggedIn(request) }));
-
-  return isLoggedIn;
 }
