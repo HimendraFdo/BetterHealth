@@ -1,0 +1,18 @@
+# The site's address. On the VPS this will be your domain, and Caddy then
+# turns on HTTPS by itself. Without it: plain HTTP on port 80.
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+
+	# These go to Fastify, like the proxy in vite.config.ts.
+	@backend path /api/* /auth/* /health
+	handle @backend {
+		reverse_proxy backend:3000
+	}
+
+	# Everything else is the dashboard's files.
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}
