@@ -81,7 +81,9 @@ export const postLogin = (password: string) =>
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ password }),
   });
-  
+
+export const postLogout = () => request<{ loggedIn: boolean }>("/auth/logout", { method: "POST" });
+
 export const getStatus = () => request<StatusResponse>("/api/status");
 
 export const getMetric = (metric: Metric, start: string, end: string) =>

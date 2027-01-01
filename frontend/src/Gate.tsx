@@ -26,5 +26,5 @@ export function Gate() {
 
   if (session === "checking") return null;
   if (session === "out") return <LoginPage onLogin={() => setSession("in")} />;
-  return <App />;
+    return <App onLogout={() => setSession("out")} />;
 }

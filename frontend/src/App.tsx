@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
-import { getStatus, postSync } from "./api";
 import { ConnectBanner } from "./components/ConnectBanner";
 import { MetricPanel } from "./components/MetricPanel";
 import { RANGES, RangePicker, type RangeKey } from "./components/RangePicker";
 import { SyncStatus } from "./components/SyncStatus";
 import { addDays, formatDayMonth, formatDayMonthYear } from "./dates";
 import { useAsync } from "./hooks";
+import { getStatus, postLogout, postSync } from "./api";
 
-export function App() {
+export function App({ onLogout }: { onLogout: () => void }) {
   const [range, setRange] = useState<RangeKey>("30d");
   const [syncBusy, setSyncBusy] = useState(false);
   const [syncError, setSyncError] = useState<string>();
@@ -35,11 +35,23 @@ export function App() {
     }
   }
 
+  async function logOut() {
+    setLogoutError(undefined);
+    try {
+      await postLogout();
+      onLogout(); // only reached if the server cleared the cookie
+    } catch (err) {
+      setLogoutError(err instanceof Error ? err.message : String(err));
+    }
+  }
+
   const today = status.data?.today;
   const days = RANGES.find((r) => r.key === range)!.days;
   const start = today ? addDays(today, -(days - 1)) : undefined;
   // Changes whenever a sync saves new data, telling the panels to re-read.
   const refreshKey = status.data?.metrics.map((m) => m.lastSyncedAt).join("|") ?? "";
+
+  const [logoutError, setLogoutError] = useState<string>();
 
   return (
     <>
@@ -57,11 +69,24 @@ export function App() {
             </svg>
             BetterHealth
           </span>
-          <SyncStatus status={status.data} busy={syncBusy} onSync={syncNow} />
+          <div className="sync">
+            <SyncStatus status={status.data} busy={syncBusy} onSync={syncNow} />
+            <button type="button" className="btn btn--ghost" onClick={logOut}>
+              Log out
+            </button>
+          </div>
         </div>
       </header>
 
       <main id="main" className="page">
+        {logoutError && (
+          <div className="banner" role="alert">
+            <div className="banner__body">
+              <p className="banner__title">Couldn't log out</p>
+              <p className="banner__text">{logoutError}</p>
+            </div>
+          </div>
+        )}
         {status.error && !status.data ? (
           <div className="banner" role="alert">
             <div className="banner__body">
